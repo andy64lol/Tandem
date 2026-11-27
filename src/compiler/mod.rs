@@ -4,6 +4,7 @@ mod codegen;
 pub mod formatter;
 mod lexer;
 mod modules;
+mod optimize;
 mod parser;
 mod stdlib;
 mod warnings;
@@ -91,7 +92,7 @@ pub fn compile_with_dir_named(
             .collect::<Vec<_>>()
     })?;
 
-    let loaded =
+    let mut loaded =
         modules::load(&program, base).map_err(|message| vec![Diagnostic::error(message)])?;
 
     let mut errors: Vec<Diagnostic> = Vec::new();
@@ -119,6 +120,12 @@ pub fn compile_with_dir_named(
     if !warnings.is_empty() {
         return Err(warnings);
     }
+
+    let mut program = program;
+    for (_, module_program) in &mut loaded.programs {
+        optimize::optimize_program(module_program);
+    }
+    optimize::optimize_program(&mut program);
 
     Ok(codegen::generate(&program, &loaded.programs))
 }
@@ -221,11 +228,11 @@ mod tests {
 
         assert!(lua.contains("(first .. second)"));
         assert!(lua.contains("(left .. right)"));
-        assert!(lua.contains("(1 + 2)"));
+        assert!(lua.contains("3"));
         assert!(!lua.contains("(first + second)"));
 
         let nested = compile("print((\"hello\", \" world\"));").unwrap();
-        assert!(nested.contains("print((\"hello\" .. \" world\"))"));
+        assert!(nested.contains("print(\"hello world\")"));
     }
 
     #[test]
@@ -237,7 +244,7 @@ mod tests {
         let lua =
             compile("for (j, 2, 10, 2) { print(j); } for (k, 10, 0, -2) { print(k); }").unwrap();
         assert!(lua.contains("for j = 2, 10, 2 do"));
-        assert!(lua.contains("for k = 10, 0, (-2) do"));
+        assert!(lua.contains("for k = 10, 0, -2 do"));
     }
 
     #[test]
@@ -480,7 +487,7 @@ mod tests {
     #[test]
     fn auto_infers_a_locked_type() {
         let lua = compile("auto count = 2 + 3; count += 1; print(count);").unwrap();
-        assert!(lua.contains("count = (2 + 3)"));
+        assert!(lua.contains("count = 5"));
         assert!(compile("auto x = 1; x = 2;").is_ok());
         assert!(error_message(r#"auto count = 1; count = "two" as str;"#)
             .contains("cannot change the type of 'auto' variable 'count'"));

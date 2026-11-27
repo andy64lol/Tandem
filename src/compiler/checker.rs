@@ -789,10 +789,17 @@ impl Checker {
         find(&self.classes, class_name, member, &mut HashSet::new())
     }
     fn protected_accessible(&self, owner: &str) -> bool {
-        match self.current_class.as_deref() {
-            Some(current) => current == owner || self.is_subclass(current, owner),
-            None => false,
+        if let Some(current) = self.current_class.as_deref() {
+            if current == owner || self.is_subclass(current, owner) {
+                return true;
+            }
         }
+        self.classes.get(owner).is_some_and(|class| {
+            class.friends.iter().any(|friend| {
+                friend == &self.current_module
+                    || module_basename(friend) == module_basename(&self.current_module)
+            })
+        })
     }
     fn class_getter(&self, class_name: &str, name: &str) -> Option<FnSig> {
         fn find(
