@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn transpiles() {
-        let s = "int x = 2; if (x > 1) { print(\"yes\"); }";
+        let s = "local int x = 2; if (x > 1) { print(\"yes\"); }";
         let lua = compile(s).unwrap();
         assert!(lua.contains("x = 2"));
         assert!(lua.contains("if (x > 1) then"));
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn function() {
-        let s = "fn add(int a, int b) -> int { return a + b; } int x = add(2, 3);";
+        let s = "fn add(int a, int b) -> int { return a + b; } local int x = add(2, 3);";
         assert!(compile(s).unwrap().contains("function add(a, b)"));
     }
 
@@ -172,7 +172,7 @@ mod tests {
                 return localMax;
             }
 
-            int currentMax = max_lives();
+            local int currentMax = max_lives();
         "#;
         let lua = compile(source).unwrap();
         assert!(lua.contains("maxLives = 3"));
@@ -214,11 +214,11 @@ mod tests {
     #[test]
     fn concatenates_strings_with_plus_and_comma() {
         let source = r#"
-            str first = "Hello";
-            str second = " world";
-            str joined_plus = first + second;
-            str joined_comma = first, second;
-            int sum = 1 + 2;
+            local str first = "Hello";
+            local str second = " world";
+            local str joined_plus = first + second;
+            local str joined_comma = first, second;
+            local int sum = 1 + 2;
 
             fn join(str left, str right) -> str {
                 return left + right;
@@ -256,7 +256,7 @@ mod tests {
             -- Lua line comment
             --[[ Lua long comment ]]
             --[=[ Lua long comment with a level-one delimiter ]=]
-            int answer = 42;
+            local int answer = 42;
         "#;
         assert!(compile(source).unwrap().contains("answer = 42"));
     }
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn warns_on_shadowing_and_unreachable_code() {
         let diagnostics =
-            compile("int x = 1; fn f() -> int { int x = 2; return x; print(x); }").unwrap_err();
+            compile("local int x = 1; fn f() -> int { int x = 2; return x; print(x); }").unwrap_err();
         assert!(diagnostics
             .iter()
             .any(|d| d.message.contains("shadows an outer declaration")));
@@ -333,7 +333,7 @@ mod tests {
                 "greetings.tdm",
                 "fn hello(str name) -> str { return \"hi \" + name; }",
             )],
-            "local greetings = require(\"greetings\");\nstr msg = greetings.hello(\"lua\");\nprint(msg);",
+            "local greetings = require(\"greetings\");\nlocal str msg = greetings.hello(\"lua\");\nprint(msg);",
         )
         .unwrap();
         assert!(lua.contains("package.preload[\"greetings\"]"));
@@ -413,7 +413,7 @@ mod tests {
         )];
         let lua = with_modules(
             files,
-            "module greetings = require(\"modules/greetings.tdm\");\nprint(greetings.hello(\"lua\"));",
+            "local module greetings = require(\"modules/greetings.tdm\");\nprint(greetings.hello(\"lua\"));",
         )
         .unwrap();
         assert!(lua.contains("package.preload[\"modules/greetings.tdm\"]"));
@@ -421,7 +421,7 @@ mod tests {
 
         let lua = with_modules(
             files,
-            "module greetings = require(\"modules/greetings\");\nprint(greetings.hello(\"lua\"));",
+            "local module greetings = require(\"modules/greetings\");\nprint(greetings.hello(\"lua\"));",
         )
         .unwrap();
         assert!(lua.contains("package.preload[\"modules/greetings\"]"));
@@ -434,7 +434,7 @@ mod tests {
                 "greetings.tdm",
                 "fn hello(str name) -> str { return \"hi \" + name; }",
             )],
-            "module greetings = require(\"greetings.tdm\");\nprint(greetings.hello(\"lua\"));",
+            "local module greetings = require(\"greetings.tdm\");\nprint(greetings.hello(\"lua\"));",
         )
         .unwrap();
         assert!(lua.contains("greetings = require(\"greetings.tdm\")"));
@@ -452,7 +452,7 @@ mod tests {
     fn explicit_lua_paths_are_imported_at_runtime() {
         let lua = with_modules(
             &[("helper.lua", "return { answer = function() return 42 end }")],
-            "module helper = require(\"helper.lua\");\nint answer = helper.answer() as int;",
+            "local module helper = require(\"helper.lua\");\nlocal int answer = helper.answer() as int;",
         )
         .unwrap();
         assert!(!lua.contains("package.preload[\"helper.lua\"]"));
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn strings_concatenate_with_dot_dot() {
-        let lua = compile(r#"str name = "an" .. "dy";"#).unwrap();
+        let lua = compile(r#"local str name = "an" .. "dy";"#).unwrap();
         assert!(lua.contains(r#"name = ("an" .. "dy")"#));
         assert!(error_message("int x = 1 .. 2.0;").contains("operator .. cannot combine Int and Float"));
         assert!(error_message(r#"str s = "a" .. 1;"#)
@@ -486,16 +486,16 @@ mod tests {
 
     #[test]
     fn auto_infers_a_locked_type() {
-        let lua = compile("auto count = 2 + 3; count += 1; print(count);").unwrap();
+        let lua = compile("local auto count = 2 + 3; count += 1; print(count);").unwrap();
         assert!(lua.contains("count = 5"));
-        assert!(compile("auto x = 1; x = 2;").is_ok());
-        assert!(error_message(r#"auto count = 1; count = "two" as str;"#)
+        assert!(compile("local auto x = 1; x = 2;").is_ok());
+        assert!(error_message(r#"local auto count = 1; count = "two" as str;"#)
             .contains("cannot change the type of 'auto' variable 'count'"));
-        assert!(error_message("auto count = 1; auto count = 2;")
+        assert!(error_message("local auto count = 1; local auto count = 2;")
             .contains("variable 'count' was declared with 'auto' and cannot be redefined"));
-        assert!(compile(r#"import string; auto x = string.upper("a"); x = "b";"#).is_ok());
+        assert!(compile(r#"import string; local auto x = string.upper("a"); x = "b";"#).is_ok());
         assert!(
-            error_message(r#"import string; auto x = string.upper("a"); x = 1 as int;"#)
+            error_message(r#"import string; local auto x = string.upper("a"); x = 1 as int;"#)
                 .contains("cannot change the type of 'auto' variable 'x'")
         );
         assert!(error_message("fn f(auto x) -> int { return x; }").contains("'auto' is only valid"));
@@ -510,10 +510,10 @@ mod tests {
         assert!(error_message("str b = tostring(1);").contains(
             "Unrecognised package 'base': import it with 'import base;' to use 'tostring'"
         ));
-        let lua = compile(r#"import string; str s = string.upper("a") as str; print(s);"#).unwrap();
+        let lua = compile(r#"import string; local str s = string.upper("a") as str; print(s);"#).unwrap();
         assert!(lua.contains(r#"s = string.upper("a")"#));
         assert!(!lua.contains("import string"));
-        assert!(compile("import base; str b = tostring(1) as str;").is_ok());
+        assert!(compile("import base; local str b = tostring(1) as str;").is_ok());
         assert!(compile("import string, math;").is_ok());
         assert!(error_message(r#"import string; str s = string.nope("a");"#)
             .contains("package 'string' has no member 'nope'"));
@@ -542,22 +542,22 @@ mod tests {
 
     #[test]
     fn stdlib_members_have_static_types() {
-        assert!(compile(r#"import string; int n = string.len("abc");"#).is_ok());
-        assert!(compile(r#"import string; str s = string.upper("a");"#).is_ok());
-        assert!(compile(r#"import string; str s = string.upper("a") + "!";"#).is_ok());
-        assert!(compile(r#"import math; float x = math.sqrt(4.0);"#).is_ok());
-        assert!(compile("import math; float pi = math.pi;").is_ok());
-        assert!(compile("import os; int t = os.time();").is_ok());
-        assert!(compile(r#"import utf8; str p = utf8.charpattern;"#).is_ok());
-        assert!(compile(r#"import base; str v = _VERSION;"#).is_ok());
-        assert!(compile(r#"import base; int n = rawlen({});"#).is_ok());
-        assert!(compile(r#"import base; str s = tostring(1) + "!";"#).is_ok());
-        assert!(compile(r#"import string; str s = string.format("%d", 1);"#).is_ok());
-        let lua = compile(r#"import base; str s = tostring(1) + "!";"#).unwrap();
+        assert!(compile(r#"import string; local int n = string.len("abc");"#).is_ok());
+        assert!(compile(r#"import string; local str s = string.upper("a");"#).is_ok());
+        assert!(compile(r#"import string; local str s = string.upper("a") + "!";"#).is_ok());
+        assert!(compile(r#"import math; local float x = math.sqrt(4.0);"#).is_ok());
+        assert!(compile("import math; local float pi = math.pi;").is_ok());
+        assert!(compile("import os; local int t = os.time();").is_ok());
+        assert!(compile(r#"import utf8; local str p = utf8.charpattern;"#).is_ok());
+        assert!(compile(r#"import base; local str v = _VERSION;"#).is_ok());
+        assert!(compile(r#"import base; local int n = rawlen({});"#).is_ok());
+        assert!(compile(r#"import base; local str s = tostring(1) + "!";"#).is_ok());
+        assert!(compile(r#"import string; local str s = string.format("%d", 1);"#).is_ok());
+        let lua = compile(r#"import base; local str s = tostring(1) + "!";"#).unwrap();
         assert!(lua.contains(r#"tostring(1) .. "!""#));
-        let lua = compile(r#"import string; str s = string.upper("a") + "!";"#).unwrap();
+        let lua = compile(r#"import string; local str s = string.upper("a") + "!";"#).unwrap();
         assert!(lua.contains(r#"string.upper("a") .. "!""#));
-        let lua = compile("import math; float f = math.sqrt(4.0) + 1.0;").unwrap();
+        let lua = compile("import math; local float f = math.sqrt(4.0) + 1.0;").unwrap();
         assert!(lua.contains("math.sqrt(4) + 1"));
         assert!(
             error_message(r#"import string; int n = string.upper("a");"#)
@@ -574,19 +574,19 @@ mod tests {
     #[test]
     fn generic_table_reads_use_known_literal_shapes() {
         assert!(compile(
-            r#"table t = { count = 1, label = "hi" }; int n = t.count; str s = t.label + "!";"#
+            r#"local table t = { count = 1, label = "hi" }; local int n = t.count; local str s = t.label + "!";"#
         )
         .is_ok());
-        assert!(compile(r#"table t = { 1, 2, 3 }; int n = t[1];"#).is_ok());
-        assert!(compile(r#"auto t = { label = "hi" }; str s = t.label;"#).is_ok());
-        assert!(compile(r#"table t = { count = 1 }; print(t.other);"#).is_ok());
-        assert!(compile(r#"table t = { count = 1 }; t.other = "x";"#).is_ok());
-        let lua = compile(r#"table t = { label = "a" }; str s = t.label + "!";"#).unwrap();
+        assert!(compile(r#"local table t = { 1, 2, 3 }; local int n = t[1];"#).is_ok());
+        assert!(compile(r#"local auto t = { label = "hi" }; local str s = t.label;"#).is_ok());
+        assert!(compile(r#"local table t = { count = 1 }; print(t.other);"#).is_ok());
+        assert!(compile(r#"local table t = { count = 1 }; t.other = "x";"#).is_ok());
+        let lua = compile(r#"local table t = { label = "a" }; local str s = t.label + "!";"#).unwrap();
         assert!(lua.contains(r#"t.label .. "!""#));
-        let lua = compile(r#"auto t = { "a" }; str s = t[1] + "!";"#).unwrap();
+        let lua = compile(r#"local auto t = { "a" }; local str s = t[1] + "!";"#).unwrap();
         assert!(lua.contains(r#"t[1] .. "!""#));
         assert!(
-            error_message(r#"table t = { count = 1 }; str s = t.count;"#)
+            error_message(r#"local table t = { count = 1 }; local str s = t.count;"#)
                 .contains("declared Str, initializer is Int")
         );
         assert!(error_message(r#"table t = { 1, 2 }; str s = t[2];"#)
@@ -610,16 +610,16 @@ mod tests {
     #[test]
     fn typed_tables_check_keys_and_values() {
         let source = r#"
-            table str int ages = { alice = 21, bob = 32 };
+            local table str int ages = { alice = 21, bob = 32 };
             ages["carol"] = 17;
             ages.dave = 4;
-            int bob = ages.bob;
+            local int bob = ages.bob;
 
-            table int str names = { "zero", "one" };
-            str one = names[1];
+            local table int str names = { "zero", "one" };
+            local str one = names[1];
 
-            table str str tags = { lang = "lua" };
-            str tag = tags.lang + "!";
+            local table str str tags = { lang = "lua" };
+            local str tag = tags.lang + "!";
         "#;
         let lua = compile(source).unwrap();
         assert!(lua.contains("ages = { alice = 21, bob = 32 }"));
@@ -661,13 +661,13 @@ mod tests {
         let source = r#"
             struct Point { float x; float y; }
 
-            list int values = [4, 8, 15];
-            tuple position = (0, 10, 11);
-            dict player = { name = "Andy", age = 15 };
-            table config = { retries = 3 };
-            Point origin = { x = 0.5, y = 1.5 };
-            table str int ages = { alice = 21 };
-            table int str names = { "zero", "one" };
+            local list int values = [4, 8, 15];
+            local tuple position = (0, 10, 11);
+            local dict player = { name = "Andy", age = 15 };
+            local table config = { retries = 3 };
+            local Point origin = { x = 0.5, y = 1.5 };
+            local table str int ages = { alice = 21 };
+            local table int str names = { "zero", "one" };
         "#;
         let lua = compile(source).unwrap();
         for expected in [
@@ -851,7 +851,7 @@ mod tests {
                 fn kind() -> str { return "dog"; }
             }
             fn describe(Animal animal) -> str { return animal.kind(); }
-            Animal pet = new Dog;
+            local Animal pet = new Dog;
             print(describe(new Dog));
             "#,
         )
@@ -924,7 +924,7 @@ mod tests {
             class Naming { fn name() -> str { return "object"; } }
             class Drawing { fn render() -> str { return "shape"; } }
             class Shape extends Naming, Drawing implements Renderable {}
-            Renderable item = new Shape;
+            local Renderable item = new Shape;
             assert(item.name() == "object");
             assert(item.render() == "shape");
             "#,
@@ -992,9 +992,9 @@ mod tests {
                 private fn revealSecret() -> int { return secret; }
                 fn reveal() -> int { return self.revealSecret(); }
             }
-            int count = Counter.bump();
+            local int count = Counter.bump();
             local class counter = new Counter;
-            int hidden = counter.reveal();
+            local int hidden = counter.reveal();
             "#,
         )
         .unwrap();
@@ -1026,11 +1026,11 @@ mod tests {
                 fn echo<U>(U other) -> U { return other; }
             }
             fn wrap<T>(T value) -> Box<T> { return new Box<T>(value); }
-            int copied = identity(12);
-            int first = head([copied, 13]);
-            Box<int> box = wrap(copied);
-            int result = box.get();
-            int echoed = box.echo(14);
+            local int copied = identity(12);
+            local int first = head([copied, 13]);
+            local Box<int> box = wrap(copied);
+            local int result = box.get();
+            local int echoed = box.echo(14);
             "#,
         )
         .unwrap();
@@ -1057,7 +1057,7 @@ mod tests {
                 "plain.lua",
                 "return { hi = function(name) return \"lua hi \" .. name end }",
             )],
-            "local plain = require(\"plain\");\nstr msg = plain.hi(\"lua\") as str;\nprint(msg);",
+            "local plain = require(\"plain\");\nlocal str msg = plain.hi(\"lua\") as str;\nprint(msg);",
         )
         .unwrap();
         assert!(!lua.contains("package.preload[\"plain\"]"));

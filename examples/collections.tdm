@@ -1,25 +1,25 @@
-dict player = { name = "Andy", age = 15, elo = 500 };
+local dict player = { name = "Andy", age = 15, elo = 500 };
 player.age = 16;
 
-list int scores = [10, 20, 30];
+local list int scores = [10, 20, 30];
 scores = [..., 12, ...];
 
-tuple position = (0, 10, 11);
-tuple position = (10, 20, 30);
+local tuple position = (0, 10, 11);
+local tuple position = (10, 20, 30);
 position[1] = 5;
 
 const tuple origin = (0, 0, 0);
 
-table str int ages = { alice = 21, bob = 32 };
+local table str int ages = { alice = 21, bob = 32 };
 ages.carol = 17;
-int bobAge = ages.bob;
+local int bobAge = ages.bob;
 
-table int str names = { "zero", "one" };
-str one = names[1];
+local table int str names = { "zero", "one" };
+local str one = names[1];
 
-table config = { name = "tandem", retries = 2 };
-str configName = config.name;
-int retries = config.retries;
+local table config = { name = "tandem", retries = 2 };
+local str configName = config.name;
+local int retries = config.retries;
 
 print(player.name, player.age, player.elo);
 print(scores[1], scores[2], scores[3]);

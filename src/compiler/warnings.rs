@@ -80,6 +80,17 @@ impl WarnChecker {
                 ..
             }) = top
             {
+                if !decl.is_local && !decl.is_global && !decl.is_const {
+                    let mut chars = decl.name.chars();
+                    if let Some(first) = chars.next() {
+                        if first.is_ascii_lowercase() {
+                            self.warnings.push(format!(
+                                "global variable in lowercase initial, did you miss `local` or misspell it? '{}'",
+                                decl.name
+                            ));
+                        }
+                    }
+                }
                 self.declare(&decl.name, false);
             }
         }

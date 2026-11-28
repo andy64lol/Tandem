@@ -2443,6 +2443,12 @@ impl Checker {
                 if self.current_binding(&decl.name).is_some() {
                     return self.check_redefinition(decl);
                 }
+                if decl.is_const && decl.ty == Ty::Auto {
+                    return Err(format!(
+                        "'const' variable '{}' cannot use 'auto' type",
+                        decl.name
+                    ));
+                }
                 if decl.ty == Ty::Auto {
                     let got = self.expr(&decl.value)?;
                     if got == Ty::Void {

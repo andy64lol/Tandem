@@ -8,10 +8,10 @@ fn addScore(int current, int points) -> int {
     return current + points;
 }
 
-Player player = { name = "Andy", age = 15, score = 500 };
+local Player player = { name = "Andy", age = 15, score = 500 };
 player.score = addScore(player.score, 25);
 
-int mode = 0;
+local int mode = 0;
 mode = "training" as str;
 
 if (player.score > 500) {

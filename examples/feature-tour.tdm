@@ -8,10 +8,10 @@ import base;
 import math;
 
 // ---------- Optional types and null safety ----------
-int? maybe = null;
-int? present = 7;
-int unwrapped = present!;
-int fallback = maybe ?? 42;
+local int? maybe = null;
+local int? present = 7;
+local int unwrapped = present!;
+local int fallback = maybe ?? 42;
 
 fn describe(int? value) -> str {
     if (value != null) {
@@ -21,13 +21,13 @@ fn describe(int? value) -> str {
 }
 
 // ---------- Closures and first-class functions ----------
-fn(int) -> int double = fn(int x) -> int { return x * 2; };
-int doubled = double(21);
+local fn(int) -> int double = fn(int x) -> int { return x * 2; };
+local int doubled = double(21);
 
 fn apply(fn(int) -> int f, int value) -> int {
     return f(value);
 }
-int applied = apply(double, 5);
+local int applied = apply(double, 5);
 
 class Counter {
     int count = 0;
@@ -36,8 +36,8 @@ class Counter {
 }
 local class counter = new Counter;
 counter.increment();
-fn() -> int readCounter = &counter.value;
-int counted = readCounter();
+local fn() -> int readCounter = &counter.value;
+local int counted = readCounter();
 
 // ---------- Enums ----------
 enum Color {
@@ -45,8 +45,8 @@ enum Color {
     Green,
     Blue,
 }
-Color color = Color.Green;
-str colorName = match color {
+local Color color = Color.Green;
+local str colorName = match color {
     Color.Red => "red",
     Color.Green => "green",
     _ => "other",
@@ -58,8 +58,8 @@ union Shape {
     Square(float side),
     Empty,
 }
-Shape shape = Shape.Circle(2.0);
-float area = match shape {
+local Shape shape = Shape.Circle(2.0);
+local float area = match shape {
     Shape.Circle(r) => 3.14 * r * r,
     Shape.Square(s) => s * s,
     Shape.Empty => 0.0,
@@ -74,8 +74,8 @@ class Money {
 }
 local class price = new Money(5);
 local class otherPrice = new Money(7);
-Money total = price + otherPrice;
-int sum = total.amount;
+local Money total = price + otherPrice;
+local int sum = total.amount;
 
 // ---------- Properties ----------
 class Player {
@@ -84,16 +84,16 @@ class Player {
     set health(int value) { hp = value / 2; }
 }
 local class player = new Player;
-int health = player.health;
+local int health = player.health;
 player.health = 30;
-int updated = player.health;
+local int updated = player.health;
 
 // ---------- instanceof ----------
 class Animal { fn speak() -> str { return "..."; } }
 class Dog extends Animal { fn speak() -> str { return "woof"; } }
 local class pet = new Dog;
-bool isDog = pet instanceof Dog;
-bool isAnimal = pet instanceof Animal;
+local bool isDog = pet instanceof Dog;
+local bool isAnimal = pet instanceof Animal;
 
 // ---------- super property access ----------
 class Base { static int created = 0; }
@@ -125,34 +125,34 @@ class Dog2 extends Animal implements Greeter {
     fn greet() -> str { return "hello"; }
 }
 local class dog2 = new Dog2;
-str barked = dog2.bark();
-str greeted = dog2.greet();
-str hello = dog2.hello();
+local str barked = dog2.bark();
+local str greeted = dog2.greet();
+local str hello = dog2.hello();
 
 // ---------- Anonymous classes ----------
 local class anonymous = class {
     int value = 3;
     fn get() -> int { return value; }
 };
-int anonymousValue = anonymous.get();
+local int anonymousValue = anonymous.get();
 
 // ---------- Computed method names ----------
 class Computed {
     fn ("get" + "Value")() -> int { return 5; }
 }
 local class computed = new Computed;
-int computedValue = computed.getValue();
+local int computedValue = computed.getValue();
 
 // ---------- Field inference from constructor ----------
 class Inferred {
     constructor() { self.name = "auto"; }
 }
 local class inferred = new Inferred;
-str inferredName = inferred.name;
+local str inferredName = inferred.name;
 
 // ---------- Optional + null in a match ----------
-int? nullable = 42;
-str nullResult = match nullable {
+local int? nullable = 42;
+local str nullResult = match nullable {
     null => "none",
     _ => "some",
 };

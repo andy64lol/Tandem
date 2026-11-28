@@ -301,6 +301,7 @@ pub(crate) struct VarDecl {
     pub(crate) value: Expr,
     pub(crate) is_const: bool,
     pub(crate) is_local: bool,
+    pub(crate) is_global: bool,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Param {

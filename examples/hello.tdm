@@ -1,4 +1,4 @@
-int playerX = 100;
+local int playerX = 100;
 
 fn movePlayer(int speed = 10) -> void {
     playerX += speed;

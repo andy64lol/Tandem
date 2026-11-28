@@ -331,9 +331,9 @@ impl<'a> Parser<'a> {
     }
     parenthesized
 }
-    fn declaration(&mut self, is_local: bool, is_const: bool, pos: usize) -> Result<Stmt, String> {
+    fn declaration(&mut self, is_local: bool, is_const: bool, is_global: bool, pos: usize) -> Result<Stmt, String> {
         let ty = self.ty()?;
-        self.declaration_after_type(ty, is_local, is_const, pos)
+        self.declaration_after_type(ty, is_local, is_const, is_global, pos)
     }
     fn program(&mut self) -> Vec<Top> {
         let mut v = vec![];
@@ -569,7 +569,7 @@ impl<'a> Parser<'a> {
     ) -> Result<Top, String> {
         let name = self.expect_ident()?;
         if self.eat_sym("=") {
-            let stmt = self.class_instance_after_name(name, false, false, pos)?;
+            let stmt = self.class_instance_after_name(name, false, false, false, pos)?;
             return Ok(Top::Stmt(stmt));
         }
         let generic = self.generic_params()?;
@@ -594,6 +594,7 @@ fn class_instance_declaration(
     &mut self,
     is_local: bool,
     is_const: bool,
+    is_global: bool,
     pos: usize,
 ) -> Result<Stmt, String> {
     let name = self.expect_ident()?;
@@ -601,13 +602,14 @@ fn class_instance_declaration(
         return Err(self.err("class definitions are only allowed at the top level".into()));
     }
     self.expect_sym("=")?;
-    self.class_instance_after_name(name, is_local, is_const, pos)
+    self.class_instance_after_name(name, is_local, is_const, is_global, pos)
 }
 fn class_instance_after_name(
     &mut self,
     name: String,
     is_local: bool,
     is_const: bool,
+    is_global: bool,
     pos: usize,
 ) -> Result<Stmt, String> {
     if name == "this" || name == "self" || name == "super" {
@@ -629,6 +631,7 @@ fn class_instance_after_name(
                 value: Expr::New(class_name, Vec::new()),
                 is_const,
                 is_local,
+                is_global,
             }),
         ));
     }
@@ -653,6 +656,7 @@ fn class_instance_after_name(
             value,
             is_const,
             is_local,
+            is_global,
         }),
     ))
 }
@@ -1368,13 +1372,19 @@ fn stmt(&mut self) -> Result<Stmt, String> {
         return Err(self.err("'import' is only allowed at the top level".into()));
     }
     let mut is_local = false;
+    let mut is_global = false;
     let mut is_const = false;
     loop {
         if self.eat_modifier("local") {
-            if is_local {
-                return Err(self.err("duplicate 'local' modifier".into()));
+            if is_local || is_global {
+                return Err(self.err("duplicate visibility modifier".into()));
             }
             is_local = true;
+        } else if self.eat_modifier("global") {
+            if is_local || is_global {
+                return Err(self.err("duplicate visibility modifier".into()));
+            }
+            is_global = true;
         } else if self.eat_modifier("const") {
             if is_const {
                 return Err(self.err("duplicate 'const' modifier".into()));
@@ -1384,19 +1394,19 @@ fn stmt(&mut self) -> Result<Stmt, String> {
             break;
         }
     }
-    if is_local || is_const {
+    if is_local || is_global || is_const {
         if self.kw("class") {
             self.bump();
-            return self.class_instance_declaration(is_local, is_const, pos);
+            return self.class_instance_declaration(is_local, is_const, is_global, pos);
         }
-        if let Some(decl) = self.inferred_require_declaration(is_local, is_const, pos)? {
+        if let Some(decl) = self.inferred_require_declaration(is_local, is_const, is_global, pos)? {
             return Ok(decl);
         }
-        return self.declaration(is_local, is_const, pos);
+        return self.declaration(is_local, is_const, is_global, pos);
     }
     if self.kw("class") {
         self.bump();
-        return self.class_instance_declaration(false, false, pos);
+        return self.class_instance_declaration(false, false, false, pos);
     }
     if self.eat_kw("defer") {
         let inner = self.stmt()?;
@@ -1464,7 +1474,7 @@ fn stmt(&mut self) -> Result<Stmt, String> {
     }
     if self.looks_like_declaration() {
         let ty = self.ty()?;
-        return self.declaration_after_type(ty, false, false, pos);
+        return self.declaration_after_type(ty, false, false, false, pos);
     }
     let e = self.expr(0)?;
     if let Tok::Sym(op) = &self.cur().kind {
@@ -1492,6 +1502,7 @@ fn inferred_require_declaration(
     &mut self,
     is_local: bool,
     is_const: bool,
+    is_global: bool,
     pos: usize,
 ) -> Result<Option<Stmt>, String> {
     let is_ident = matches!(self.cur().kind, Tok::Ident(_));
@@ -1532,6 +1543,7 @@ fn inferred_require_declaration(
             value,
             is_const,
             is_local,
+            is_global,
         }),
     )))
 }
@@ -1540,6 +1552,7 @@ fn declaration_after_type(
     ty: Ty,
     is_local: bool,
     is_const: bool,
+    is_global: bool,
     pos: usize,
 ) -> Result<Stmt, String> {
     if ty == Ty::Void {
@@ -1596,6 +1609,7 @@ fn declaration_after_type(
                 value,
                 is_const,
                 is_local,
+                is_global,
             }),
         ))
     } else {
@@ -1609,6 +1623,7 @@ fn declaration_after_type(
                 value: index_expr,
                 is_const,
                 is_local,
+                is_global,
             });
         }
         Ok(self.make_stmt(pos, StmtKind::MultiDecl(decls)))
