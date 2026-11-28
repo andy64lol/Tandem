@@ -325,6 +325,8 @@ pub(crate) struct Fun {
     pub(crate) is_getter: bool,
     pub(crate) is_setter: bool,
     pub(crate) is_async: bool,
+    pub(crate) is_local: bool,
+    pub(crate) is_global: bool,
     /// The trait a copied default method came from, if any.
     pub(crate) trait_default: Option<String>,
     pub(crate) body: Vec<Stmt>,

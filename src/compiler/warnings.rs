@@ -101,7 +101,20 @@ impl WarnChecker {
                         self.stmt(statement, false);
                     }
                 }
-                Top::Fun(function) => self.function(function),
+                Top::Fun(function) => {
+                    if !function.is_local && !function.is_global {
+                        let mut chars = function.name.chars();
+                        if let Some(first) = chars.next() {
+                            if first.is_ascii_lowercase() {
+                                self.warnings.push(format!(
+                                    "global function in lowercase initial, did you miss `local` or misspell it? '{}'",
+                                    function.name
+                                ));
+                            }
+                        }
+                    }
+                    self.function(function)
+                }
                 Top::Stmt(stmt) => self.stmt(stmt, false),
                 Top::Class(class) => {
                     for field in &class.fields {

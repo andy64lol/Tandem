@@ -379,6 +379,36 @@ impl<'a> Parser<'a> {
                 self.union_def(pos).map(Top::Union)
             } else if self.eat_kw("mixin") {
                 self.mixin_def(pos).map(Top::Mixin)
+            } else if (self.kw("local") || self.kw("global"))
+                && (self.next_is_kw("async") || self.next_is_kw("fn"))
+            {
+                let is_local = self.eat_modifier("local");
+                let is_global = if is_local {
+                    false
+                } else {
+                    self.eat_modifier("global")
+                };
+                if self.kw("async") && self.next_is_kw("fn") {
+                    self.bump();
+                    self.bump();
+                    (|| {
+                        let mut function = self.function(pos)?;
+                        function.is_async = true;
+                        function.is_local = is_local;
+                        function.is_global = is_global;
+                        Ok(Top::Fun(function))
+                    })()
+                } else if self.kw("fn") && !self.next_is_sym("(") {
+                    self.bump();
+                    (|| {
+                        let mut function = self.function(pos)?;
+                        function.is_local = is_local;
+                        function.is_global = is_global;
+                        Ok(Top::Fun(function))
+                    })()
+                } else {
+                    Err(self.err("expected 'fn' after modifier".into()))
+                }
             } else if self.kw("async") && self.next_is_kw("fn") {
                 self.bump();
                 self.bump();
@@ -515,6 +545,8 @@ impl<'a> Parser<'a> {
                 is_getter: false,
                 is_setter: false,
                 is_async: false,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             })
@@ -789,6 +821,8 @@ fn class_def_body(
                 is_getter,
                 is_setter: !is_getter,
                 is_async: false,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             });
@@ -830,6 +864,8 @@ fn class_def_body(
                 is_getter: false,
                 is_setter: false,
                 is_async: false,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             });
@@ -904,6 +940,8 @@ fn class_def_body(
                     is_getter: false,
                     is_setter: false,
                     is_async: false,
+                    is_local: false,
+                    is_global: false,
                     trait_default: None,
                     body,
                 });
@@ -966,6 +1004,8 @@ fn class_def_body(
                 is_getter: false,
                 is_setter: false,
                 is_async: member_async,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             });
@@ -1061,6 +1101,8 @@ fn interface_def(&mut self, pos: usize) -> Result<InterfaceDef, String> {
             is_getter: false,
             is_setter: false,
             is_async: false,
+            is_local: false,
+            is_global: false,
             trait_default: None,
             body: Vec::new(),
         });
@@ -1189,6 +1231,8 @@ fn mixin_def(&mut self, pos: usize) -> Result<MixinDef, String> {
                 is_getter: false,
                 is_setter: false,
                 is_async: false,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             });
@@ -1272,6 +1316,8 @@ fn trait_def(&mut self, pos: usize) -> Result<TraitDef, String> {
             is_getter: false,
             is_setter: false,
             is_async: false,
+            is_local: false,
+            is_global: false,
             trait_default: None,
             body,
         });
@@ -1814,6 +1860,8 @@ fn atom(&mut self) -> Result<Expr, String> {
                 is_getter: false,
                 is_setter: false,
                 is_async: false,
+                is_local: false,
+                is_global: false,
                 trait_default: None,
                 body,
             })))

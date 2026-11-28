@@ -79,21 +79,34 @@ pub fn compile_with_dir(source: &str, base: &Path) -> Result<String, Vec<Diagnos
     compile_with_dir_named(source, base, "<main>")
 }
 
-pub fn compile_with_dir_named(
+/// Compiles `source`, returning the generated Lua and any warnings.
+///
+/// Hard errors are returned in the `Err` variant.  Warnings are non-fatal:
+/// they are collected and returned alongside a successful result so callers
+/// can report them without aborting compilation.
+pub fn compile_with_diagnostics(
     source: &str,
     base: &Path,
     name: &str,
-) -> Result<String, Vec<Diagnostic>> {
-    let tokens = lexer::lex(source).map_err(|message| vec![Diagnostic::error(message)])?;
-    let program = parser::parse(tokens, source).map_err(|messages| {
-        messages
-            .into_iter()
-            .map(Diagnostic::error)
-            .collect::<Vec<_>>()
-    })?;
+) -> (Result<String, Vec<Diagnostic>>, Vec<Diagnostic>) {
+    let tokens = match lexer::lex(source) {
+        Ok(tokens) => tokens,
+        Err(message) => return (Err(vec![Diagnostic::error(message)]), Vec::new()),
+    };
+    let program = match parser::parse(tokens, source) {
+        Ok(program) => program,
+        Err(messages) => {
+            return (
+                Err(messages.into_iter().map(Diagnostic::error).collect()),
+                Vec::new(),
+            )
+        }
+    };
 
-    let mut loaded =
-        modules::load(&program, base).map_err(|message| vec![Diagnostic::error(message)])?;
+    let mut loaded = match modules::load(&program, base) {
+        Ok(loaded) => loaded,
+        Err(message) => return (Err(vec![Diagnostic::error(message)]), Vec::new()),
+    };
 
     let mut errors: Vec<Diagnostic> = Vec::new();
     for (id, module_program) in &loaded.programs {
@@ -101,24 +114,23 @@ pub fn compile_with_dir_named(
             errors.push(Diagnostic::error(format!("in module '{id}': {message}")));
         }
     }
-    if !errors.is_empty() {
-        return Err(errors);
+    if errors.is_empty() {
+        if let Err(message) = checker::check_module(&program, &loaded.exports, name) {
+            errors.push(Diagnostic::error(message));
+        }
     }
-    if let Err(message) = checker::check_module(&program, &loaded.exports, name) {
-        return Err(vec![Diagnostic::error(message)]);
+    if !errors.is_empty() {
+        return (Err(errors), Vec::new());
     }
 
-    let mut warnings: Vec<Diagnostic> = Vec::new();
+    let mut collected_warnings: Vec<Diagnostic> = Vec::new();
     for (id, module_program) in &loaded.programs {
         for message in warnings::check(module_program) {
-            warnings.push(Diagnostic::warning(format!("in module '{id}': {message}")));
+            collected_warnings.push(Diagnostic::warning(format!("in module '{id}': {message}")));
         }
     }
     for message in warnings::check(&program) {
-        warnings.push(Diagnostic::warning(message));
-    }
-    if !warnings.is_empty() {
-        return Err(warnings);
+        collected_warnings.push(Diagnostic::warning(message));
     }
 
     let mut program = program;
@@ -127,7 +139,23 @@ pub fn compile_with_dir_named(
     }
     optimize::optimize_program(&mut program);
 
-    Ok(codegen::generate(&program, &loaded.programs))
+    (Ok(codegen::generate(&program, &loaded.programs)), collected_warnings)
+}
+
+pub fn compile_with_dir_named(
+    source: &str,
+    base: &Path,
+    name: &str,
+) -> Result<String, Vec<Diagnostic>> {
+    let (result, warnings) = compile_with_diagnostics(source, base, name);
+    for warning in &warnings {
+        let location = match (warning.line, warning.column) {
+            (Some(line), Some(column)) => format!(" at line {line}, column {column}"),
+            _ => String::new(),
+        };
+        eprintln!("warning: {}{}", warning.message, location);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -135,8 +163,13 @@ mod tests {
     use super::*;
 
     fn error_message(source: &str) -> String {
-        compile(source)
-            .unwrap_err()
+        let (result, warnings) = compile_with_diagnostics(source, std::path::Path::new("."), "<test>");
+        let mut diagnostics = match result {
+            Ok(_) => Vec::new(),
+            Err(errors) => errors,
+        };
+        diagnostics.extend(warnings);
+        diagnostics
             .into_iter()
             .map(|diagnostic| diagnostic.message)
             .collect::<Vec<_>>()
@@ -269,18 +302,23 @@ mod tests {
     }
 
     #[test]
-    fn warnings_are_fatal() {
-        let diagnostics = compile("fn f() -> int { int unused = 1; return 0; }").unwrap_err();
-        assert_eq!(diagnostics[0].severity, Severity::Warning);
-        assert!(diagnostics
+    fn warnings_are_non_fatal() {
+        let (result, warnings) =
+            compile_with_diagnostics("fn f() -> int { int unused = 1; return 0; }", std::path::Path::new("."), "<test>");
+        assert!(result.is_ok());
+        assert_eq!(warnings[0].severity, Severity::Warning);
+        assert!(warnings
             .iter()
             .any(|d| d.message.contains("unused variable 'unused'")));
     }
 
     #[test]
     fn warns_on_shadowing_and_unreachable_code() {
-        let diagnostics =
-            compile("local int x = 1; fn f() -> int { int x = 2; return x; print(x); }").unwrap_err();
+        let (_result, diagnostics) = compile_with_diagnostics(
+            "local int x = 1; fn f() -> int { int x = 2; return x; print(x); }",
+            std::path::Path::new("."),
+            "<test>",
+        );
         assert!(diagnostics
             .iter()
             .any(|d| d.message.contains("shadows an outer declaration")));
@@ -297,7 +335,8 @@ mod tests {
 
     #[test]
     fn unused_parameters_warn() {
-        let diagnostics = compile("fn f(int unused) -> int { return 0; }").unwrap_err();
+        let (_result, diagnostics) =
+            compile_with_diagnostics("fn f(int unused) -> int { return 0; }", std::path::Path::new("."), "<test>");
         assert!(diagnostics
             .iter()
             .any(|d| d.message.contains("unused variable 'unused'")));

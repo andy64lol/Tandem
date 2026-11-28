@@ -2160,6 +2160,8 @@ fn emit_program(program: &[Top], module_mode: bool) -> String {
                 let start = out.len();
                 if module_mode {
                     out.push_str(&format!("{} = function({params})\n", f.name));
+                } else if f.is_local {
+                    out.push_str(&format!("local function {}({params})\n", f.name));
                 } else {
                     out.push_str(&format!("function {}({params})\n", f.name));
                 }
