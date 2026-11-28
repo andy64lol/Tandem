@@ -130,7 +130,7 @@ tandem --memory-limit 67108864 script.lua</code></pre>
 <h2 id="diagnostics">Diagnostics</h2>
 <p>Source and Lua runtime errors are printed to standard error, and the command exits with a nonzero status:</p>
 <ul>
-<li>A Tandem diagnostic (error or warning) is printed as <code>error: ...</code> or <code>warning: ...</code>, followed by a <code> --&gt; path:line:column</code> line when the location is known. Because warnings are fatal, either form prevents output generation and exits with status 1. See <a href="09-diagnostics.html">Diagnostics</a>.</li>
+<li>A Tandem diagnostic (error or warning) is printed as <code>error: ...</code> or <code>warning: ...</code>, followed by a <code> --&gt; path:line:column</code> line when the location is known. Errors prevent output generation and exit with status 1; warnings are non-fatal and do not block code generation or execution. See <a href="09-diagnostics.html">Diagnostics</a>.</li>
 <li>A Lua runtime error happens after the output file has been written, so the generated file remains available for inspection. The command exits with status 1.</li>
 <li>An invalid command line prints the usage message and exits with status 2.</li>
 </ul>

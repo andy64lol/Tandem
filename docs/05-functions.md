@@ -2,7 +2,7 @@
 
 ## Declarations
 
-Declare functions with `fn`, typed parameters, and an optional return annotation:
+Functions may be marked `local` or `global` (default `global`); the modifier precedes `fn`, as in `local fn helper() { ... }`. Declare functions with `fn`, typed parameters, and an optional return annotation:
 
 ```tdm
 fn add(int a, int b) -> int {

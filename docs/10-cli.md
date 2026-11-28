@@ -110,7 +110,7 @@ Both failures are reported as Lua runtime errors after any Tandem output file ha
 
 Source and Lua runtime errors are printed to standard error, and the command exits with a nonzero status:
 
-- A Tandem diagnostic (error or warning) is printed as `error: ...` or `warning: ...`, followed by a ` --> path:line:column` line when the location is known. Because warnings are fatal, either form prevents output generation and exits with status 1. See [Diagnostics](09-diagnostics.md).
+- A Tandem diagnostic (error or warning) is printed as `error: ...` or `warning: ...`, followed by a ` --> path:line:column` line when the location is known. Errors prevent output generation and exit with status 1; warnings are non-fatal and do not block code generation or execution. See [Diagnostics](09-diagnostics.md).
 - A Lua runtime error happens after the output file has been written, so the generated file remains available for inspection. The command exits with status 1.
 - An invalid command line prints the usage message and exits with status 2.
 

@@ -74,7 +74,7 @@
         </div>
 <h1 id="5-functions">5. Functions</h1>
 <h2 id="declarations">Declarations</h2>
-<p>Declare functions with <code>fn</code>, typed parameters, and an optional return annotation:</p>
+<p>Functions may be marked <code>local</code> or <code>global</code> (default <code>global</code>); the modifier precedes <code>fn</code>, as in <code>local fn helper() { ... }</code>. Declare functions with <code>fn</code>, typed parameters, and an optional return annotation:</p>
 <pre><code>fn add(int a, int b) -&gt; int {
     return a + b;
 }
