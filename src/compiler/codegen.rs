@@ -2259,6 +2259,15 @@ fn emit_program(program: &[Top], module_mode: bool) -> String {
                     .join(", ")
             ));
         }
+    } else if !export_names.is_empty() {
+        out.push_str(&format!(
+            "return {{ {} }}\n",
+            export_names
+                .iter()
+                .map(|name| format!("{name} = {name}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     out
 }
